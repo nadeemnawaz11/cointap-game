@@ -41,13 +41,49 @@
 const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();}
 const KEY='cointap_demo_v1';
+  const API_URL='https://mrhqfhcavtayyrpcmoaf.supabase.co/functions/v1/cointap-api';
+const SUPABASE_KEY='PASTE_YOUR_PUBLISHABLE_KEY_HERE';
 const fresh=()=>({coins:0,energy:1000,taps:0,lastEnergy:Date.now(),lastDaily:'',refClaimed:false});
 let state;
 try{state={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){state=fresh()}
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function regen(){let now=Date.now(),elapsed=Math.floor((now-state.lastEnergy)/3000);if(elapsed>0){state.energy=Math.min(1000,state.energy+elapsed);state.lastEnergy+=elapsed*3000;save()}}
 function render(){regen();document.getElementById('balance').textContent=state.coins.toLocaleString();document.getElementById('energyText').textContent=state.energy+' / 1000';document.getElementById('energyFill').style.width=(state.energy/10)+'%';document.getElementById('today').textContent=state.taps}
-document.getElementById('coin').addEventListener('click',()=>{regen();if(state.energy<1)return;state.coins++;state.energy--;state.taps++;save();render();});
+document.getElementById('coin').addEventListener('click', async () => {
+  if (!tg?.initData) {
+    alert('Please open CoinTap inside Telegram.');
+    return;
+  }
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_KEY
+      },
+      body: JSON.stringify({
+        action: 'tap',
+        initData: tg.initData
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      alert(result.error || 'Tap failed. Try again.');
+      return;
+    }
+
+    state.coins = Number(result.user.coins);
+    state.energy = Number(result.user.energy);
+    state.taps++;
+    save();
+    render();
+  } catch (error) {
+    alert('Connection problem. Please try again.');
+  }
+});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
 function showPanel(which){let p=document.getElementById('panel');
 if(which==='daily'){let d=new Date().toISOString().slice(0,10);p.innerHTML='<b>🎁 Daily reward</b><br><span class="small">Claim 100 virtual coins once per day.</span><br><button class="action" id="claim">Claim reward</button>';document.getElementById('claim').onclick=()=>{if(state.lastDaily===d){alert('Daily reward already claimed today.');return;}state.coins+=100;state.lastDaily=d;save();render();alert('100 virtual coins added!');};}
