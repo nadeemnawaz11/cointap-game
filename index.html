@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#11152b">
+<title>CoinTap</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#28346a,#11152b 55%,#090d1d);color:#fff;font-family:Arial,sans-serif;min-height:100vh}
+.app{max-width:480px;margin:auto;padding:22px 18px 30px;text-align:center}.brand{font-size:25px;font-weight:900;letter-spacing:1px}.sub{color:#aeb8df;font-size:13px;margin-top:5px}
+.balance{margin:24px auto 8px;font-size:42px;font-weight:800}.label{font-size:12px;letter-spacing:2px;color:#aeb8df}
+.coin-wrap{display:flex;justify-content:center;margin:25px 0 20px}.coin{width:210px;height:210px;border-radius:50%;border:8px solid #ffdf70;background:radial-gradient(circle at 35% 28%,#fff2a6,#f6b928 48%,#a65a08 100%);box-shadow:0 0 35px #f6b92888,inset 0 0 18px #fff8;display:grid;place-items:center;font-size:100px;cursor:pointer;user-select:none;touch-action:manipulation;transition:transform .08s}.coin:active{transform:scale(.94)}
+.energyline{display:flex;justify-content:space-between;color:#d6dcff;font-size:14px;margin:12px 4px 8px}.bar{height:11px;background:#30385f;border-radius:20px;overflow:hidden}.fill{height:100%;width:100%;background:linear-gradient(90deg,#45d6ff,#8b6cff);transition:width .2s}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:22px 0}.card{background:#20284b;border:1px solid #394779;border-radius:14px;padding:13px 5px}.card strong{display:block;font-size:18px}.card span{font-size:11px;color:#b8c4ed}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.tab{background:#252e55;border:1px solid #43538d;border-radius:12px;color:white;padding:12px 4px;font-size:13px}.panel{margin-top:14px;background:#1b2343;border:1px solid #354474;border-radius:15px;padding:15px;text-align:left;color:#e9edff;min-height:66px;font-size:14px;line-height:1.5}.small{color:#aeb8df;font-size:12px}.action{background:#6d5dfc;border:0;border-radius:10px;color:white;padding:9px 13px;font-weight:700;margin-top:8px}.note{font-size:11px;color:#8793bd;margin-top:20px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brand">🪙 COINTAP</div>
+  <div class="sub">Tap. Collect. Compete.</div>
+  <div class="balance" id="balance">0</div><div class="label">YOUR VIRTUAL COINS</div>
+  <div class="coin-wrap"><button class="coin" id="coin" aria-label="Tap to earn">🪙</button></div>
+  <div class="energyline"><span>⚡ Energy</span><strong id="energyText">1000 / 1000</strong></div>
+  <div class="bar"><div class="fill" id="energyFill"></div></div>
+  <div class="cards">
+    <div class="card"><strong id="perTap">+1</strong><span>PER TAP</span></div>
+    <div class="card"><strong id="today">0</strong><span>TODAY'S TAPS</span></div>
+    <div class="card"><strong>1000</strong><span>MAX ENERGY</span></div>
+  </div>
+  <div class="tabs">
+    <button class="tab" data-panel="daily">🎁 Daily</button>
+    <button class="tab" data-panel="tasks">📋 Tasks</button>
+    <button class="tab" data-panel="friends">👥 Friends</button>
+  </div>
+  <div class="panel" id="panel">Tap the golden coin to collect virtual coins. Your demo progress is saved on this device.</div>
+  <div class="note">Demo version: coins are virtual points only, not money or cryptocurrency. Progress is stored locally on this device.</div>
+</div>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+const KEY='cointap_demo_v1';
+const fresh=()=>({coins:0,energy:1000,taps:0,lastEnergy:Date.now(),lastDaily:'',refClaimed:false});
+let state;
+try{state={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){state=fresh()}
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function regen(){let now=Date.now(),elapsed=Math.floor((now-state.lastEnergy)/3000);if(elapsed>0){state.energy=Math.min(1000,state.energy+elapsed);state.lastEnergy+=elapsed*3000;save()}}
+function render(){regen();document.getElementById('balance').textContent=state.coins.toLocaleString();document.getElementById('energyText').textContent=state.energy+' / 1000';document.getElementById('energyFill').style.width=(state.energy/10)+'%';document.getElementById('today').textContent=state.taps}
+document.getElementById('coin').addEventListener('click',()=>{regen();if(state.energy<1)return;state.coins++;state.energy--;state.taps++;save();render();});
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.panel)));
+function showPanel(which){let p=document.getElementById('panel');
+if(which==='daily'){let d=new Date().toISOString().slice(0,10);p.innerHTML='<b>🎁 Daily reward</b><br><span class="small">Claim 100 virtual coins once per day.</span><br><button class="action" id="claim">Claim reward</button>';document.getElementById('claim').onclick=()=>{if(state.lastDaily===d){alert('Daily reward already claimed today.');return;}state.coins+=100;state.lastDaily=d;save();render();alert('100 virtual coins added!');};}
+if(which==='tasks'){p.innerHTML='<b>📋 Daily challenge</b><br>Tap the coin 50 times. <span class="small">Progress: '+Math.min(state.taps,50)+'/50</span><br><span class="small">This demo challenge has no extra payout yet.</span>';}
+if(which==='friends'){p.innerHTML='<b>👥 Invite friends</b><br><span class="small">Share your bot with friends. Referral tracking and rewards will be added after secure Telegram integration.</span><br><button class="action" id="share">Share bot</button>';document.getElementById('share').onclick=()=>{let link='https://t.me/CoinTapPlayBot';if(tg?.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Come play CoinTap!'));else if(navigator.share)navigator.share({title:'CoinTap',url:link}).catch(()=>{});else alert(link);};}
+}
+render();setInterval(render,1000);
+</script>
+</body>
+</html>
